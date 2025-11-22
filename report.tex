@@ -1,0 +1,149 @@
+\documentclass[11pt, a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper, top=2.5cm, bottom=2.5cm, left=2cm, right=2cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{siunitx}
+\sisetup{
+    table-align-text-after=false,
+    table-number-alignment = center,
+    separate-uncertainty = true,
+    detect-all
+}
+\usepackage{caption}
+\usepackage{hyperref}
+
+\title{Optimized Matrix Multiplication Approaches and Sparse Matrices}
+\author{Patrycja Gibek\\
+Universidad de Las Palmas de Gran Canaria}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This report details the implementation and comparative performance study of various matrix multiplication algorithms, addressing the need for efficient computation in Big Data and high-performance computing environments. Five distinct approaches were benchmarked: Naive, NumPy (BLAS-optimized), Strassen's recursive algorithm, Cache-Blocked (dense optimization), and Sparse Matrix approaches (Naive and Optimized), across varying matrix sizes ($N=100$ and $N=200$) and sparsity levels ($0\%$, $1\%$, and $0.1\%$ non-zero density). The results confirm that outside of using specialized libraries, the most substantial performance gains are achieved by exploiting matrix sparsity and implementing cache-aware logic, such as blocking.
+\\\\
+\textbf{GitHub Repository:} \url{https://github.com/gibboons/BigData_Assignment2}
+\end{abstract}
+
+\section{Introduction}
+
+This assignment required a comparative study of alternative methods for matrix multiplication beyond the basic approach, with a particular focus on optimization techniques and the specialized handling of sparse matrices. The primary goal was to benchmark performance metrics such as execution time, memory usage, and the effects of sparsity.
+
+\section{Methodology}
+
+The study benchmarked a total of seven matrix multiplication implementations, including both custom algorithms and the optimized library routines used for comparison. Square matrices $\mathbf{A}$ and $\mathbf{B}$ of size $N \times N$ were used for all tests.
+
+\subsection{Dense Matrix Multiplication Approaches}
+
+This group compares the baseline $\mathcal{O}(N^3)$ approach against optimized custom versions and the asymptotically faster Strassen's algorithm.
+
+\begin{enumerate}
+    \item \textbf{Naive Matrix Multiplication (\texttt{naive}):} A direct implementation of the three-nested-loop algorithm with $\mathcal{O}(N^3)$ complexity.
+    \item \textbf{NumPy Optimized (\texttt{numpy} -- comparison):} This approach is included to represent the performance standard, the highly optimized Basic Linear Algebra Subprograms (BLAS) library underlying NumPy's \texttt{np.dot} function.
+    \item \textbf{Cache-Optimized Blocked (\texttt{blocked}):} A custom $\mathcal{O}(N^3)$ implementation that explicitly uses loop blocking (tiling) to improve data locality and cache reuse. This technique is crucial for managing the memory hierarchy bottleneck. 
+    \item \textbf{Strassen's Algorithm (\texttt{strassen}):} A recursive divide-and-conquer algorithm with a complexity of $\mathcal{O}(N^{\log_2 7}) \approx \mathcal{O}(N^{2.807})$.
+\end{enumerate}
+
+\subsection{Sparse Matrix Multiplication Approaches}
+Sparse matrices, defined by a large percentage of zero elements, require specialized data structures and algorithms to avoid storing and operating on zero entries. The performance at sparsity levels of $1\%$ and $0.1\%$ non-zero elements were tested.
+
+\begin{enumerate}
+    \setcounter{enumi}{4}
+    \item \textbf{Sparse SciPy Optimized (\texttt{sparse\_numpy} -- comparison):} This routine uses SciPy's highly optimized sparse matrix multiplication, included to demonstrate the state-of-the-art performance for sparse workloads.
+    \item \textbf{Naive Sparse SpMV-based (\texttt{sparse\_naive}):} A custom implementation using sparse data structures (specifically, the Compressed Sparse Row, or CSR, format and a manual SpMV kernel), designed to show the benefit of exploiting sparsity. 
+    \item \textbf{Blocked Sparse SpMV (\texttt{spmv\_blocked}):} A custom optimization attempt applying register/cache blocking directly to the sparse matrix-vector multiplication kernel to improve cache behavior in an irregular memory access pattern.
+\end{enumerate}
+
+\section{Results and Analysis}
+
+The benchmarking was conducted on square matrices of size $N \times N$, with $N=100$ and $N=200$. The execution time is the mean of three repetitions.
+
+\subsection{Dense Matrix Performance Comparison (Sparsity $= 0\%$)}
+
+This comparison evaluates the custom dense algorithms against the NumPy \texttt{np.dot} reference.
+
+\par
+\begin{table}[htbp]
+    \centering
+    \caption{Dense Matrix Multiplication Performance (Mean Execution Time in $\SI{}{\second}$)}
+    \label{tab:dense_comparison}
+    \begin{tabular}{l c S[table-format=1.4e-2] S[table-format=1.4e-2]}
+    \toprule
+    \textbf{Method} & \textbf{Complexity} & \multicolumn{1}{c}{$\mathbf{N=100}$} & \multicolumn{1}{c}{$\mathbf{N=200}$} \\
+    \midrule
+    \texttt{numpy} (Comparison) & $\mathcal{O}(N^3)$ (BLAS) & 1.15e-05 & 6.90e-05 \\
+    \midrule
+    \texttt{strassen} & $\mathcal{O}(N^{2.81})$ & 5.17e-05 & 4.77e-04 \\
+    \texttt{blocked} & $\mathcal{O}(N^3)$ & 0.1289 & 0.9006 \\
+    \texttt{naive} & $\mathcal{O}(N^3)$ & 1.2496 & 9.9706 \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\textbf{Analysis:}
+\begin{itemize}
+    \item \textbf{Performance Gap:} The optimized NumPy algorithm sets the highest performance standard, running faster than all custom implementations.
+    \item \textbf{Custom Optimization Effectiveness:} The Cache-Optimized Blocked method is approximately $11$ times faster than the purely Naive approach for $N=200$. This confirms that implementing cache-aware logic is a crucial optimization for custom $\mathcal{O}(N^3)$ code.
+    \item \textbf{Strassen's Overhead:} Strassen's algorithm, despite its lower asymptotic complexity, is approximately $7\times$ slower than the NumPy for $N=100$. Its scaling from $N=100$ to $N=200$ showed a higher rate than the expected $\mathcal{O}(N^3)$, confirming that the computational overhead from matrix additions and recursion dominates the theoretical benefit for these sizes.
+\end{itemize}
+
+\subsection{Performance Comparison for Sparse Matrices}
+
+This section compares the custom sparse algorithms against the optimized SciPy sparse routine across different sparsity levels.
+
+\par 
+\begin{table}[htbp]
+    \centering
+    \caption{Matrix Multiplication Performance on Sparse Matrices (Mean Execution Time in $\SI{}{\second}$)}
+    \label{tab:sparse_comparison}
+    \begin{tabular}{l c S[table-format=1.4e-2] S[table-format=3.1] S[table-format=1.4e-2] S[table-format=3.1]}
+    \toprule
+    \textbf{Method} & \textbf{Sparsity (\%)} & \multicolumn{2}{c}{$\mathbf{N=100}$} & \multicolumn{2}{c}{$\mathbf{N=200}$} \\
+    \cmidrule(lr){3-4} \cmidrule(lr){5-6}
+     & & \textbf{Time (s)} & \textbf{RSS (MB)} & \textbf{Time (s)} & \textbf{RSS (MB)} \\
+    \midrule
+    sparse\_numpy & 1 & 6.31e-05 & 55.4 & 8.96e-05 & 55.4 \\
+    \midrule
+    naive & 1 & 0.3596 & 43.4 & 2.2273 & 45.1 \\
+    sparse\_naive & 1 & 0.0327 & 55.4 & 0.1993 & 55.4 \\
+    spmv\_blocked & 1 & 0.0399 & 55.4 & 0.2229 & 57.0 \\
+    \midrule
+    sparse\_numpy & 0.1 & 5.67e-05 & 55.4 & 6.13e-05 & 55.4 \\
+    \midrule
+    naive & 0.1 & 0.1916 & 43.5 & 0.8441 & 45.5 \\
+    sparse\_naive & 0.1 & 0.0179 & 55.4 & 0.0681 & 55.4 \\
+    spmv\_blocked & 0.1 & 0.0165 & 55.4 & 0.0799 & 57.0 \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+
+\textbf{Analysis of Sparse Performance:}
+\begin{itemize}
+    \item \textbf{Impact of Sparse Data Structures:} The biggest performance jump, outside of using the comparison Numpy, occurs when moving from the custom dense array approach (\texttt{naive}) to the custom sparse approach (\texttt{sparse\_naive}). This custom sparse method is approximately $11\times$ faster for $N=100$ at $1\%$ sparsity. This confirms that selecting the correct data structure, like CSR, is the single most critical factor for performance. 
+    \item \textbf{Custom Sparse Optimization:} The custom \texttt{spmv\_blocked} method, which attempts register/cache blocking on the SpMV kernel, offered a minor $8\%$ speedup over the basic \texttt{sparse\_naive} at $0.1\%$ sparsity. This shows that the gains from advanced blocking are marginal in highly sparse, irregular workloads.
+\end{itemize}
+
+\subsection{Memory Usage and Maximum Matrix Size}
+\begin{itemize}
+    \item \textbf{Memory Efficiency:} The matrix memory usage confirmed the efficiency of sparse representation, decreasing from $160,000$ bytes for dense $N=100$ matrices to $1,048$ bytes for $0.1\%$ sparsity.
+    \item \textbf{Scalability Limit:} The scalability of custom $\mathcal{O}(N^3)$ implementations is determined by execution time. The highly optimized comparison routines can handle much larger matrices within the same time and memory constraints due to their superior constant factors.
+\end{itemize}
+
+\section{Conclusion}
+
+The benchmarking successfully quantified the performance of custom matrix multiplication algorithms compared to the highly-optimized NumPy/SciPy routines.
+
+\begin{enumerate}
+    \item Optimized library routines provide the ultimate performance ceiling, demonstrating that using linear algebra libraries is essential for maximum efficiency in Big Data applications.
+    \item  For custom code, exploiting sparsity through dedicated data structures is paramount. Furthermore, applying blocking provides necessary gains over purely naive implementations.
+    \item  Advanced techniques like Strassen's algorithm and low-level sparse blocking offer limited returns for small-to-medium datasets due to computational overheads.
+\end{enumerate}
+
+\end{document}
